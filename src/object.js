@@ -31,7 +31,7 @@ function normalizeSearchDocument(document) {
 }
 
 function object(method, data) {
-    const storageName = data.storageConfig?.name || "mongodb";
+    const storageName = data.persistenceConfig?.name || "mongodb";
     return new Promise(
         async (resolve, reject) => {
             try {

@@ -31,7 +31,7 @@ import {
  * @environment server
  */
 function database(method, data) {
-    const storageName = data.storageConfig?.name;
+    const storageName = data.persistenceConfig?.name;
     return new Promise(
         async (resolve, reject) => {
             let type = "database";

@@ -27,7 +27,8 @@ const organizations = {};
  * @environment server
  */
 async function dbClient(data) {
-    const storageUrl = data.storageConfig?.connectionString || data.storageConfig?.url;
+    const persistenceConfig = data.persistenceConfig || {};
+    const storageUrl = persistenceConfig.connectionString || persistenceConfig.url;
     if (storageUrl) {
         if (!organizations[data.organization_id]) {
             organizations[data.organization_id] = {};

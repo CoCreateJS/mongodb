@@ -32,7 +32,7 @@ import {
  * @environment server
  */
 function array(method, data) {
-    const storageName = data.storageConfig?.name;
+    const storageName = data.persistenceConfig?.name;
 
     return new Promise(
         async (resolve, reject) => {
