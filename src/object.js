@@ -164,10 +164,10 @@ function object(method, data) {
                                     data[type][i]
                                 );
                                 delete data[type][i].modified;
-                                if (!Object.hasOwn(data[type][i], "organization_id"))
-                                    data[type][i].organization_id = data.organization_id;
+                                if (!Object.hasOwn(data[type][i], "organizationId"))
+                                    data[type][i].organizationId = data.organizationId;
                                 const auditOn = new Date(data.timeStamp);
-                                const auditBy = data.user_id || data.clientId;
+                                const auditBy = data.userId || data.clientId;
                                 data[type][i]["created"] = {
                                     on: auditOn,
                                     by: auditBy
@@ -179,14 +179,14 @@ function object(method, data) {
                             } else if (method === "update") {
                                 data[type][i].updated = {
                                     on: new Date(data.timeStamp),
-                                    by: data.user_id || data.clientId
+                                    by: data.userId || data.clientId
                                 };
 
                                 // Remove legacy object audit metadata from existing records.
                                 delete data[type][i].modified;
 
-                                if (!Object.hasOwn(data[type][i], "organization_id"))
-                                    data[type][i].organization_id = data.organization_id;
+                                if (!Object.hasOwn(data[type][i], "organizationId"))
+                                    data[type][i].organizationId = data.organizationId;
                                 createUpdate(update, options, data[type][i]);
                                 update.$unset = {
                                     ...(update.$unset || {}),
@@ -223,7 +223,7 @@ function object(method, data) {
                                     process.emit("usage", {
                                         type: "egress",
                                         data: { query, update, projection, options },
-                                        organization_id: data.organization_id
+                                        organizationId: data.organizationId
                                     });
 
                                     let result;
@@ -275,7 +275,7 @@ function object(method, data) {
                                             process.emit("usage", {
                                                 type: "ingress",
                                                 data: document,
-                                                organization_id: data.organization_id
+                                                organizationId: data.organizationId
                                             });
 
                                             if (hasSearch) {
@@ -343,7 +343,7 @@ function object(method, data) {
                                                         process.emit("usage", {
                                                             type: "ingress",
                                                             data: updateResult,
-                                                            organization_id: data.organization_id
+                                                            organizationId: data.organizationId
                                                         });
                                                     }
                                                 }
@@ -363,7 +363,7 @@ function object(method, data) {
                                                 process.emit("usage", {
                                                     type: "egress",
                                                     data: { _id: document._id, update, options },
-                                                    organization_id: data.organization_id
+                                                    organizationId: data.organizationId
                                                 });
 
                                                 if (method === "update") {
@@ -415,7 +415,7 @@ function object(method, data) {
                                                 process.emit("usage", {
                                                     type: "ingress",
                                                     data: result,
-                                                    organization_id: data.organization_id
+                                                    organizationId: data.organizationId
                                                 });
 
                                                 let docToPush = {
@@ -450,7 +450,7 @@ function object(method, data) {
                                             process.emit("usage", {
                                                 type: "ingress",
                                                 data: result,
-                                                organization_id: data.organization_id
+                                                organizationId: data.organizationId
                                             });
 
                                             let upsertDoc = {
@@ -636,7 +636,7 @@ function createUpdate(update, options, data, isGlobal) {
 function createProjection(projection, data) {
     Object.keys(data).forEach((key) => {
         if (
-            !["_id", "organization_id", "isFIlter"].includes(key) &&
+            !["_id", "organizationId", "isFIlter"].includes(key) &&
             !key.startsWith("$")
         )
             projection[key.replace(/\[(\d+)\]/g, ".$1")] = 1;

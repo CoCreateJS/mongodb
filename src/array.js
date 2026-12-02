@@ -60,7 +60,7 @@ function array(method, data) {
                                 process.emit("usage", {
                                     type: "ingress",
                                     data: result,
-                                    organization_id: data.organization_id
+                                    organizationId: data.organizationId
                                 });
 
                                 for (let res of result) {
@@ -100,7 +100,7 @@ function array(method, data) {
                                 process.emit("usage", {
                                     type: "egress",
                                     data: array,
-                                    organization_id: data.organization_id
+                                    organizationId: data.organizationId
                                 });
 
                                 try {
@@ -109,7 +109,7 @@ function array(method, data) {
                                         process.emit("usage", {
                                             type: "ingress",
                                             data: { status: "created", name: array },
-                                            organization_id: data.organization_id
+                                            organizationId: data.organizationId
                                         });
 
                                         arrayArray.push({
@@ -132,7 +132,7 @@ function array(method, data) {
                                     process.emit("usage", {
                                         type: "egress",
                                         data: { rename: value },
-                                        organization_id: data.organization_id
+                                        organizationId: data.organizationId
                                     });
 
                                     try {
@@ -141,7 +141,7 @@ function array(method, data) {
                                             process.emit("usage", {
                                                 type: "ingress",
                                                 data: { status: "renamed", from: array, to: value },
-                                                organization_id: data.organization_id
+                                                organizationId: data.organizationId
                                             });
 
                                             arrayArray.push({
@@ -160,7 +160,7 @@ function array(method, data) {
                                     process.emit("usage", {
                                         type: "egress",
                                         data: { drop: array },
-                                        organization_id: data.organization_id
+                                        organizationId: data.organizationId
                                     });
 
                                     try {
@@ -169,7 +169,7 @@ function array(method, data) {
                                             process.emit("usage", {
                                                 type: "ingress",
                                                 data: { status: "dropped", name: array },
-                                                organization_id: data.organization_id
+                                                organizationId: data.organizationId
                                             });
 
                                             arrayArray.push({

@@ -143,456 +143,7 @@ module.exports = saslprep;
 
 /***/ },
 
-/***/ 5119
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   Nw: () => (/* binding */ searchData),
-/* harmony export */   VR: () => (/* binding */ queryData)
-/* harmony export */ });
-/* unused harmony exports isEqualArray, isEqualObject, sortData */
-/* unused harmony import specifier */ var getValueFromObject;
-
-function isEqualArray(arr1, arr2) {
-  if (!Array.isArray(arr1) || !Array.isArray(arr2)) {
-    return false;
-  }
-  if (arr1.length !== arr2.length) {
-    return false;
-  }
-  for (let i = 0; i < arr1.length; i++) {
-    if (!isEqualValue(arr1[i], arr2[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-function isEqualObject(obj1, obj2) {
-  if (Object.is(obj1, obj2)) return true;
-  if (!obj1 || !obj2 || typeof obj1 !== "object" || typeof obj2 !== "object") {
-    return false;
-  }
-  if (obj1 instanceof Date || obj2 instanceof Date) {
-    return obj1 instanceof Date && obj2 instanceof Date && obj1.getTime() === obj2.getTime();
-  }
-  if (Array.isArray(obj1) || Array.isArray(obj2)) {
-    return isEqualArray(obj1, obj2);
-  }
-  const keys1 = Object.keys(obj1);
-  const keys2 = Object.keys(obj2);
-  if (keys1.length !== keys2.length) {
-    return false;
-  }
-  for (const key of keys1) {
-    if (!Object.prototype.hasOwnProperty.call(obj2, key) || !isEqualValue(obj1[key], obj2[key])) {
-      return false;
-    }
-  }
-  return true;
-}
-function isEqualValue(value1, value2) {
-  if (Object.is(value1, value2)) return true;
-  if (Array.isArray(value1) || Array.isArray(value2)) {
-    return isEqualArray(value1, value2);
-  }
-  if (value1 && value2 && typeof value1 === "object" && typeof value2 === "object") {
-    return isEqualObject(value1, value2);
-  }
-  return false;
-}
-function pathResult(data, path) {
-  if (!path.includes(".") && !path.includes("[")) {
-    const exists = data !== null && typeof data === "object" && Object.hasOwn(data, path);
-    return { exists, values: exists ? [data[path]] : [] };
-  }
-  const keys = String(path).replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean);
-  const visit = (value, index) => {
-    if (index === keys.length) return { exists: true, values: [value] };
-    if (Array.isArray(value) && !/^\d+$/.test(keys[index])) {
-      const result = { exists: false, values: [] };
-      for (const item of value) {
-        const child = visit(item, index);
-        result.exists ||= child.exists;
-        for (const leaf of child.values) result.values.push(leaf);
-      }
-      return result;
-    }
-    if (value === null || typeof value !== "object" || !Object.hasOwn(value, keys[index]))
-      return { exists: false, values: [] };
-    return visit(value[keys[index]], index + 1);
-  };
-  return visit(data, 0);
-}
-function queryType(value) {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return "array";
-  if (value instanceof Date) return "date";
-  return typeof value;
-}
-function equalQueryValue(value, expected) {
-  if (Array.isArray(value)) {
-    if (Array.isArray(expected) && isEqualArray(value, expected)) return true;
-    return value.some((item) => isEqualValue(item, expected));
-  }
-  return isEqualValue(value, expected);
-}
-function compareQueryValue(value, expected, operator) {
-  switch (operator) {
-    case "$lt":
-      return value < expected;
-    case "$lte":
-      return value <= expected;
-    case "$gt":
-      return value > expected;
-    case "$gte":
-      return value >= expected;
-    default:
-      return false;
-  }
-}
-function matchFieldValue(value, exists, condition, document, key) {
-  if (condition === null || typeof condition !== "object" || condition instanceof Date || condition instanceof RegExp)
-    return exists ? equalQueryValue(value, condition) : condition === void 0;
-  if (Array.isArray(condition))
-    return exists && Array.isArray(value) && isEqualArray(value, condition);
-  const keys = Object.keys(condition);
-  const operatorKeys = keys.filter((name) => name.startsWith("$"));
-  if (!operatorKeys.length)
-    return exists && value !== null && typeof value === "object" && queryData(value, condition);
-  for (const operator of operatorKeys) {
-    const expected = condition[operator];
-    if (operator === "$options") continue;
-    let result = false;
-    switch (operator) {
-      case "$eq":
-        result = exists ? equalQueryValue(value, expected) : expected === void 0;
-        break;
-      case "$ne":
-        result = !matchFieldValue(value, exists, { $eq: expected }, document, key);
-        break;
-      case "$not":
-        result = !matchFieldValue(value, exists, expected, document, key);
-        break;
-      case "$lt":
-      case "$lte":
-      case "$gt":
-      case "$gte":
-        result = exists && (Array.isArray(value) ? value.some((item) => compareQueryValue(item, expected, operator)) : compareQueryValue(value, expected, operator));
-        break;
-      case "$in":
-      case "$nin": {
-        const choices = Array.isArray(expected) ? expected : [expected];
-        const matched = exists ? Array.isArray(value) ? value.some((item) => choices.some((choice) => equalQueryValue(item, choice))) : choices.some((choice) => equalQueryValue(value, choice)) : choices.includes(void 0);
-        result = operator === "$in" ? matched : !matched;
-        break;
-      }
-      case "$all":
-        result = Array.isArray(value) && Array.isArray(expected) && expected.every((item) => value.some((entry) => isEqualValue(entry, item)));
-        break;
-      case "$elemMatch":
-        result = Array.isArray(value) && value.some((item) => {
-          if (expected && typeof expected === "object" && !Array.isArray(expected) && Object.keys(expected).every((name) => name.startsWith("$")))
-            return matchFieldValue(item, true, expected, item, key);
-          return queryData(item, expected);
-        });
-        break;
-      case "$size":
-        result = Array.isArray(value) && value.length === expected;
-        break;
-      case "$exists":
-        result = Boolean(expected) === exists;
-        break;
-      case "$regex": {
-        const expression = expected instanceof RegExp ? new RegExp(expected.source, expected.flags) : new RegExp(expected, condition.$options || "");
-        const values = Array.isArray(value) ? value : [value];
-        result = exists && values.some((item) => {
-          if (typeof item !== "string") return false;
-          expression.lastIndex = 0;
-          return expression.test(item);
-        });
-        break;
-      }
-      case "$type": {
-        const aliases = { bool: "boolean", int: "number", long: "number", double: "number", decimal: "number" };
-        const actual = queryType(value);
-        const expectedTypes = Array.isArray(expected) ? expected : [expected];
-        result = exists && expectedTypes.some((type) => (aliases[type] || type) === actual);
-        break;
-      }
-      case "$mod":
-        result = exists && Array.isArray(expected) && expected.length === 2 && expected[0] !== 0 && (Array.isArray(value) ? value.some((item) => typeof item === "number" && item % expected[0] === expected[1]) : typeof value === "number" && value % expected[0] === expected[1]);
-        break;
-      case "$where":
-        result = typeof expected === "function" && Boolean(expected.call(document));
-        break;
-      default:
-        return false;
-    }
-    if (!result) return false;
-  }
-  return true;
-}
-function matchPathResult(result, condition, document, key) {
-  if (result.values.length <= 1)
-    return matchFieldValue(result.values[0], result.exists, condition, document, key);
-  const operators = condition && typeof condition === "object" && !Array.isArray(condition) ? Object.keys(condition).filter((name) => name.startsWith("$")) : [];
-  if (!operators.length)
-    return result.values.some((value) => matchFieldValue(value, true, condition, document, key));
-  for (const operator of operators) {
-    if (operator === "$options") continue;
-    const expected = condition[operator];
-    if (operator === "$not") {
-      if (matchPathResult(result, expected, document, key)) return false;
-      continue;
-    }
-    const negative = operator === "$ne" || operator === "$nin";
-    const positive = operator === "$ne" ? "$eq" : operator === "$nin" ? "$in" : operator;
-    const predicate = { [positive]: expected };
-    if (operator === "$regex" && condition.$options) predicate.$options = condition.$options;
-    const matched = result.values.some((value) => matchFieldValue(value, true, predicate, document, key));
-    if (negative ? matched : !matched) return false;
-  }
-  return true;
-}
-function queryData(data, query) {
-  if (query === void 0 || query === null) return true;
-  if (Array.isArray(query)) return query.every((condition) => queryData(data, condition));
-  if (typeof query !== "object") return false;
-  for (const [key, condition] of Object.entries(query)) {
-    if (key === "$and") {
-      if (!Array.isArray(condition) || !condition.every((part) => queryData(data, part))) return false;
-    } else if (key === "$or") {
-      if (!Array.isArray(condition) || !condition.some((part) => queryData(data, part))) return false;
-    } else if (key === "$nor") {
-      if (!Array.isArray(condition) || condition.some((part) => queryData(data, part))) return false;
-    } else if (key === "$where") {
-      if (typeof condition !== "function" || !condition.call(data)) return false;
-    } else if (key.startsWith("$")) {
-      return false;
-    } else {
-      const result = pathResult(data, key);
-      if (!matchPathResult(result, condition, data, key)) return false;
-    }
-  }
-  return true;
-}
-function searchData(data, search) {
-  if (!search) return true;
-  if (!Array.isArray(search)) search = [search];
-  for (let i = 0; i < search.length; i++) {
-    let searchValue = search[i].value;
-    if (!Array.isArray(searchValue)) searchValue = [searchValue];
-    const caseSensitive = search[i].caseSensitive === true || search[i].caseSensitive === "true";
-    searchValue = searchValue.map((value) => {
-      const text = String(value ?? "");
-      return caseSensitive ? text : text.toLowerCase();
-    });
-    for (let key in data) {
-      let value = data[key];
-      let status = false;
-      if (value === null || value === void 0) value = "";
-      switch (typeof value) {
-        case "number":
-        case "boolean":
-        case "bigint":
-        case "symbol":
-          value = value.toString();
-          break;
-        case "object":
-          value = JSON.stringify(value) || "";
-          break;
-        case "function":
-          value = value.toString();
-          break;
-      }
-      if (!caseSensitive) value = value.toLowerCase();
-      for (let j = 0; j < searchValue.length; j++) {
-        const searchString = searchValue[j];
-        if (searchString === "" && search[i].operator === "and") {
-          if (value !== "") return false;
-        }
-        if (value.indexOf(searchString) > -1) status = true;
-        if (status) return true;
-        else if (search[i].operator == "and") return false;
-      }
-    }
-    if (searchValue.some((value) => value.length > 0) && search[i].operator === "or") return false;
-  }
-  return true;
-}
-function getMongoTypeOrder(value) {
-  if (value?._bsontype === "MinKey") return 0;
-  if (value == null) return 1;
-  if (typeof value === "number" || typeof value === "bigint") return 2;
-  if (typeof value === "string" || typeof value === "symbol") return 3;
-  if (Array.isArray(value)) return value.length ? 5 : 0.5;
-  if (value instanceof Uint8Array || value instanceof ArrayBuffer) return 6;
-  if (value?._bsontype === "ObjectId" || value?.constructor?.name === "ObjectId")
-    return 7;
-  if (typeof value === "boolean") return 8;
-  if (value instanceof Date) return 9;
-  if (value?._bsontype === "Timestamp") return 10;
-  if (value instanceof RegExp) return 11;
-  if (typeof value === "function") return 12;
-  if (value?._bsontype === "MaxKey") return 14;
-  if (typeof value === "object") return 4;
-  return 13;
-}
-function compareStrings(a, b) {
-  const aString = String(a);
-  const bString = String(b);
-  if (aString === bString) return 0;
-  return aString < bString ? -1 : 1;
-}
-function compareMongoObjects(a, b) {
-  const aEntries = Object.entries(a);
-  const bEntries = Object.entries(b);
-  const length = Math.min(aEntries.length, bEntries.length);
-  for (let index = 0; index < length; index++) {
-    const [aKey, aValue] = aEntries[index];
-    const [bKey, bValue] = bEntries[index];
-    const typeComparison = getMongoTypeOrder(aValue) - getMongoTypeOrder(bValue);
-    if (typeComparison) return Math.sign(typeComparison);
-    const keyComparison = compareStrings(aKey, bKey);
-    if (keyComparison) return keyComparison;
-    const valueComparison = compareMongoValues(aValue, bValue);
-    if (valueComparison) return valueComparison;
-  }
-  return Math.sign(aEntries.length - bEntries.length);
-}
-function getArraySortValue(value, direction) {
-  if (!value.length) return value;
-  const sorted = [...value].sort(compareMongoValues);
-  return direction === "desc" ? sorted[sorted.length - 1] : sorted[0];
-}
-function compareMongoValues(a, b, direction = "asc") {
-  if (Array.isArray(a)) a = getArraySortValue(a, direction);
-  if (Array.isArray(b)) b = getArraySortValue(b, direction);
-  if (Object.is(a, b) || a == null && b == null) return 0;
-  const typeComparison = getMongoTypeOrder(a) - getMongoTypeOrder(b);
-  if (typeComparison) return Math.sign(typeComparison);
-  if (a == null || b == null) return a == null ? -1 : 1;
-  if (typeof a === "number" || typeof a === "bigint")
-    return a < b ? -1 : a > b ? 1 : 0;
-  if (typeof a === "string" || typeof a === "symbol")
-    return compareStrings(a, b);
-  if (typeof a === "boolean") return Number(a) - Number(b);
-  if (a instanceof Date) return Math.sign(a.getTime() - b.getTime());
-  if (a instanceof RegExp) return compareStrings(a.toString(), b.toString());
-  if (typeof a === "object") return compareMongoObjects(a, b);
-  return compareStrings(a, b);
-}
-function sortData(data, sort) {
-  return data.sort((a, b) => {
-    for (let i = 0; i < sort.length; i++) {
-      const key = sort[i].key;
-      const direction = sort[i].direction === "desc" ? "desc" : "asc";
-      const aValue = getValueFromObject(a, key);
-      const bValue = getValueFromObject(b, key);
-      const comparison = compareMongoValues(aValue, bValue, direction);
-      if (comparison) return direction === "desc" ? -comparison : comparison;
-    }
-    return 0;
-  });
-}
-
-
-/***/ },
-
-/***/ 5604
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   O: () => (/* binding */ dotNotationToObject)
-/* harmony export */ });
-function dotNotationToObject(data = {}, obj = {}) {
-  try {
-    data ??= {};
-    obj ??= {};
-    let arrayGroup = {};
-    for (const key of Object.keys(data)) {
-      let value = data[key];
-      let newObject = obj;
-      let oldObject = new Object(obj);
-      let keys = key.split(".");
-      let length = keys.length - 1;
-      for (let i = 0; i < keys.length; i++) {
-        if (keys[i].endsWith("]")) {
-          if (keys[i].endsWith("[]")) {
-            let baseKey = keys[i].slice(0, -2);
-            if (!Array.isArray(newObject[baseKey])) {
-              newObject[baseKey] = [];
-            }
-            if (length == i) {
-              if (Array.isArray(value)) {
-                newObject[baseKey].push(...value);
-              } else {
-                newObject[baseKey].push(value);
-              }
-            }
-          } else if (/\[([0-9]+)\]/g.test(keys[i])) {
-            let [k, index] = keys[i].split("[");
-            index = index.slice(0, -1);
-            if (!Array.isArray(newObject[k])) {
-              newObject[k] = [];
-            }
-            if (length == i) {
-              if (value === void 0) {
-                newObject[k].splice(index, 1);
-              } else {
-                newObject[k][index] = value;
-              }
-            } else {
-              newObject[k][index] = oldObject[k][index] || {};
-              newObject = newObject[k][index];
-              oldObject = oldObject[k][index];
-            }
-          } else if (/\[\w\]/g.test(keys[i])) {
-            let [k, group] = keys[i].split("[");
-            group = group.slice(0, -1);
-            if (!Array.isArray(newObject[k])) {
-              newObject[k] = [];
-            }
-            let index;
-            if (arrayGroup[keys.slice(0, i + 1).join(".")]) {
-              index = arrayGroup[keys.slice(0, i + 1).join(".")];
-            } else {
-              index = newObject[k].length;
-              arrayGroup[keys.slice(0, i + 1).join(".")] = index;
-              newObject[k][index] = {};
-            }
-            if (length == i) {
-              newObject[k][index] = value;
-            } else {
-              newObject = newObject[k][index];
-            }
-          }
-        } else {
-          if (length == i) {
-            if (value === void 0) {
-              delete newObject[keys[i]];
-            } else {
-              newObject[keys[i]] = value;
-            }
-          } else {
-            newObject[keys[i]] = oldObject[keys[i]] || {};
-            newObject = newObject[keys[i]];
-            oldObject = oldObject[keys[i]];
-          }
-        }
-      }
-    }
-    return obj;
-  } catch (error) {
-    console.log("Error converting dot notation to object", error);
-    return false;
-  }
-}
-
-
-/***/ },
-
-/***/ 3317
+/***/ 6623
 (__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -612,10 +163,509 @@ function isValidDate(value) {
 
 /***/ },
 
+/***/ 8121
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   O: () => (/* binding */ dotNotationToObject)
+/* harmony export */ });
+const numericIndex = /^\d+$/;
+const groupSelector = /^\w$/;
+const bracketSegments = /* @__PURE__ */ new Map();
+const bracketSegmentLimit = 128;
+function parseBracketSegment(segment) {
+  const cached = bracketSegments.get(segment);
+  if (cached) return cached;
+  const bracket = segment.indexOf("[");
+  if (bracket < 0) return;
+  const selector = segment.slice(bracket + 1, -1);
+  const indexed = selector !== "" && numericIndex.test(selector);
+  if (selector && !indexed && !groupSelector.test(selector)) return;
+  const key = segment.slice(0, bracket);
+  if (key === "__proto__") throw new TypeError("Invalid object path");
+  const parsed = { key, selector, indexed };
+  if (bracketSegments.size === bracketSegmentLimit)
+    bracketSegments.delete(bracketSegments.keys().next().value);
+  bracketSegments.set(segment, parsed);
+  return parsed;
+}
+function ownValue(object, key) {
+  return Object.hasOwn(object, key) ? object[key] : void 0;
+}
+function writeLeaf(object, key, value) {
+  if (key === "__proto__") throw new TypeError("Invalid object path");
+  if (value === void 0) delete object[key];
+  else object[key] = value;
+}
+function dotNotationToObject(data = {}, obj = {}) {
+  try {
+    obj ??= {};
+    let groups;
+    for (const path of Object.keys(data ?? {})) {
+      const value = data[path];
+      if (!path.includes(".") && !path.endsWith("]")) {
+        writeLeaf(obj, path, value);
+        continue;
+      }
+      const segments = path.split(".");
+      const last = segments.length - 1;
+      let parent = obj;
+      for (let i = 0; i <= last; i++) {
+        const segment = segments[i];
+        if (!segment.endsWith("]")) {
+          if (i === last) {
+            writeLeaf(parent, segment, value);
+          } else {
+            if (segment === "__proto__") throw new TypeError("Invalid object path");
+            parent = ownValue(parent, segment) || (parent[segment] = {});
+          }
+          continue;
+        }
+        const parsed = parseBracketSegment(segment);
+        if (!parsed) continue;
+        const { key, selector, indexed } = parsed;
+        let array = ownValue(parent, key);
+        if (!Array.isArray(array)) array = parent[key] = [];
+        if (!selector) {
+          if (i === last) {
+            if (Array.isArray(value)) array.push(...value);
+            else array.push(value);
+          }
+        } else if (indexed) {
+          if (i === last) {
+            if (value === void 0) array.splice(selector, 1);
+            else array[selector] = value;
+          } else {
+            parent = ownValue(array, selector) || (array[selector] = {});
+          }
+        } else {
+          groups ??= /* @__PURE__ */ new Map();
+          const group = segments.slice(0, i + 1).join(".");
+          let index = groups.get(group);
+          if (index === void 0) {
+            index = array.length;
+            groups.set(group, index);
+            array[index] = {};
+          }
+          if (i === last) array[index] = value;
+          else parent = array[index];
+        }
+      }
+    }
+    return obj;
+  } catch (error) {
+    console.log("Error converting dot notation to object", error);
+    return false;
+  }
+}
+
+
+/***/ },
+
+/***/ 6594
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   Nw: () => (/* binding */ searchData),
+/* harmony export */   VR: () => (/* binding */ queryData)
+/* harmony export */ });
+/* unused harmony exports isEqualArray, isEqualObject, compileQuery, sortData */
+function isEqualArray(arr1, arr2) {
+  if (arr1 === arr2) return true;
+  if (!Array.isArray(arr1) || !Array.isArray(arr2) || arr1.length !== arr2.length) return false;
+  for (let i = 0; i < arr1.length; i++) {
+    if (!isEqualValue(arr1[i], arr2[i])) return false;
+  }
+  return true;
+}
+function isEqualObject(obj1, obj2) {
+  if (Object.is(obj1, obj2)) return true;
+  if (!obj1 || !obj2 || typeof obj1 !== "object" || typeof obj2 !== "object") return false;
+  if (obj1 instanceof Date || obj2 instanceof Date) {
+    return obj1 instanceof Date && obj2 instanceof Date && obj1.getTime() === obj2.getTime();
+  }
+  if (Array.isArray(obj1) || Array.isArray(obj2)) {
+    return isEqualArray(obj1, obj2);
+  }
+  const keys1 = Object.keys(obj1);
+  const keys2 = Object.keys(obj2);
+  if (keys1.length !== keys2.length) return false;
+  for (let i = 0; i < keys1.length; i++) {
+    const key = keys1[i];
+    if (!Object.hasOwn(obj2, key) || !isEqualValue(obj1[key], obj2[key])) return false;
+  }
+  return true;
+}
+function isEqualValue(value1, value2) {
+  if (Object.is(value1, value2)) return true;
+  if (value1 === null || value2 === null || typeof value1 !== "object" || typeof value2 !== "object") return false;
+  return Array.isArray(value1) && Array.isArray(value2) ? isEqualArray(value1, value2) : isEqualObject(value1, value2);
+}
+function queryValue(data, path) {
+  if (!path.includes(".") && !path.includes("[")) {
+    return data !== null && typeof data === "object" && Object.hasOwn(data, path) ? data[path] : void 0;
+  }
+  return readQueryPath(data, queryPathKeys(path));
+}
+function queryPathKeys(path) {
+  return (path.includes("[") ? path.replace(/\[(\d+)\]/g, ".$1") : path).split(".");
+}
+function readQueryPath(data, keys) {
+  for (const key of keys) {
+    if (!key) continue;
+    if (data === null || typeof data !== "object" || !Object.hasOwn(data, key) || Array.isArray(data) && !/^\d+$/.test(key)) return void 0;
+    data = data[key];
+  }
+  return data;
+}
+function queryValueType(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (value instanceof Date) return "date";
+  return typeof value;
+}
+const queryTypeAliases = { bool: "boolean", int: "number", long: "number", double: "number", decimal: "number" };
+function matchQueryFieldValue(value, condition, document) {
+  if (condition === null || typeof condition !== "object" || condition instanceof Date || condition instanceof RegExp)
+    return isEqualValue(value, condition);
+  if (Array.isArray(condition)) return Array.isArray(value) && isEqualArray(value, condition);
+  const exists = value !== void 0;
+  const keys = Object.keys(condition);
+  if (!keys.length) return exists && value !== null && typeof value === "object";
+  for (const operator of keys) {
+    const expected = condition[operator];
+    if (operator === "$options") continue;
+    if (!operator.startsWith("$")) {
+      if (value === null || typeof value !== "object" || !matchQueryFieldValue(queryValue(value, operator), expected, value)) return false;
+      continue;
+    }
+    if (!matchQueryOperator(value, operator, expected, operator === "$regex" ? condition.$options : void 0, document)) return false;
+  }
+  return true;
+}
+function createQueryRegex(expected, options) {
+  return expected instanceof RegExp ? new RegExp(expected.source, expected.flags) : new RegExp(expected, options || "");
+}
+function matchesRegex(value, expression) {
+  const matches = (item) => {
+    if (typeof item !== "string") return false;
+    expression.lastIndex = 0;
+    return expression.test(item);
+  };
+  return Array.isArray(value) ? value.some(matches) : matches(value);
+}
+function matchQueryOperator(value, operator, expected, options, document) {
+  switch (operator) {
+    case "$eq":
+      return isEqualValue(value, expected);
+    case "$ne":
+      return !isEqualValue(value, expected);
+    case "$not":
+      return !matchQueryFieldValue(value, expected, document);
+    case "$lt":
+      return value < expected;
+    case "$lte":
+      return value <= expected;
+    case "$gt":
+      return value > expected;
+    case "$gte":
+      return value >= expected;
+    case "$in":
+    case "$nin": {
+      const choices = Array.isArray(expected) ? expected : [expected];
+      const matched = Array.isArray(value) ? value.some((item) => choices.includes(item)) : choices.includes(value);
+      return operator === "$in" ? matched : !matched;
+    }
+    case "$includes":
+      return (Array.isArray(value) || typeof value === "string") && value.includes(expected);
+    case "$all":
+      return Array.isArray(value) && Array.isArray(expected) && expected.every((item) => value.some((entry) => isEqualValue(entry, item)));
+    case "$elemMatch":
+      return Array.isArray(value) && value.some((item) => {
+        if (expected && typeof expected === "object" && ["$and", "$or", "$nor"].some((op) => Object.hasOwn(expected, op)))
+          return queryData(item, expected);
+        return matchQueryFieldValue(item, expected, item);
+      });
+    case "$size":
+      return Array.isArray(value) && value.length === expected;
+    case "$exists":
+      return Boolean(expected) === (value !== void 0);
+    case "$regex":
+      return matchesRegex(value, createQueryRegex(expected, options));
+    case "$type": {
+      const actual = queryValueType(value);
+      const expectedTypes = Array.isArray(expected) ? expected : [expected];
+      return value !== void 0 && expectedTypes.some((type) => (queryTypeAliases[type] || type) === actual);
+    }
+    case "$mod":
+      return value !== void 0 && Array.isArray(expected) && expected.length === 2 && expected[0] !== 0 && (Array.isArray(value) ? value.some((item) => typeof item === "number" && item % expected[0] === expected[1]) : typeof value === "number" && value % expected[0] === expected[1]);
+    case "$where":
+      return typeof expected === "function" && Boolean(expected.call(document));
+    default:
+      return false;
+  }
+}
+function queryData(data, query) {
+  if (query === void 0 || query === null) return true;
+  if (Array.isArray(query)) return query.every((condition) => queryData(data, condition));
+  if (typeof query !== "object") return false;
+  for (const key of Object.keys(query)) {
+    const condition = query[key];
+    if (key === "$and") {
+      if (!Array.isArray(condition) || !condition.every((part) => queryData(data, part))) return false;
+    } else if (key === "$or") {
+      if (!Array.isArray(condition) || !condition.some((part) => queryData(data, part))) return false;
+    } else if (key === "$nor") {
+      if (!Array.isArray(condition) || condition.some((part) => queryData(data, part))) return false;
+    } else if (key === "$where") {
+      if (typeof condition !== "function" || !condition.call(data)) return false;
+    } else if (key.startsWith("$")) {
+      return false;
+    } else {
+      if (!matchQueryFieldValue(queryValue(data, key), condition, data)) return false;
+    }
+  }
+  return true;
+}
+function prepareQueryPath(key) {
+  if (!key.includes(".") && !key.includes("[")) {
+    return (data) => data !== null && typeof data === "object" && Object.hasOwn(data, key) ? data[key] : void 0;
+  }
+  const keys = queryPathKeys(key);
+  return (data) => readQueryPath(data, keys);
+}
+function allConditions(conditions) {
+  if (conditions.length === 1) return conditions[0];
+  return (value, document) => {
+    for (const matches of conditions) {
+      if (!matches(value, document)) return false;
+    }
+    return true;
+  };
+}
+function compileField(condition) {
+  if (condition === null || typeof condition !== "object" || condition instanceof Date || condition instanceof RegExp)
+    return (value) => isEqualValue(value, condition);
+  if (Array.isArray(condition)) return (value) => Array.isArray(value) && isEqualArray(value, condition);
+  const keys = Object.keys(condition);
+  if (!keys.length) return (value) => value !== null && typeof value === "object";
+  const conditions = [];
+  for (const operator of keys) {
+    const expected = condition[operator];
+    if (operator === "$options") continue;
+    if (operator === "$regex") {
+      const options = condition.$options;
+      let expression;
+      conditions.push((value) => matchesRegex(value, expression ??= createQueryRegex(expected, options)));
+    } else if (!operator.startsWith("$")) {
+      const read = prepareQueryPath(operator);
+      const matches = compileField(expected);
+      conditions.push((value) => value !== null && typeof value === "object" && matches(read(value), value));
+    } else {
+      conditions.push((value, document) => matchQueryOperator(value, operator, expected, void 0, document));
+    }
+  }
+  return allConditions(conditions);
+}
+function compileQuery(query) {
+  if (query == null) return () => true;
+  if (Array.isArray(query)) return allConditions(query.map(compileQuery).filter(Boolean));
+  if (typeof query !== "object") return () => false;
+  const conditions = [];
+  for (const key of Object.keys(query)) {
+    const condition = query[key];
+    if (key === "$and" || key === "$or" || key === "$nor") {
+      if (!Array.isArray(condition)) {
+        conditions.push(() => false);
+        continue;
+      }
+      const predicates = condition.map(compileQuery);
+      if (key === "$and") conditions.push(allConditions(predicates.filter(Boolean)));
+      if (key === "$or") conditions.push((data) => predicates.some((matches) => matches(data)));
+      if (key === "$nor") conditions.push((data) => !predicates.some((matches) => matches(data)));
+    } else if (key === "$where") {
+      conditions.push((data) => typeof condition === "function" && Boolean(condition.call(data)));
+    } else if (key.startsWith("$")) {
+      conditions.push(() => false);
+    } else {
+      const read = prepareQueryPath(key);
+      const matches = compileField(condition);
+      conditions.push((data) => matches(read(data), data));
+    }
+  }
+  return allConditions(conditions);
+}
+function searchTerm(value, caseSensitive) {
+  const text = String(value ?? "");
+  return caseSensitive ? text : text.toLowerCase();
+}
+function searchableText(value, caseSensitive) {
+  let text;
+  if (value == null) text = "";
+  else if (typeof value === "object") text = JSON.stringify(value) || "";
+  else text = typeof value === "string" ? value : value.toString();
+  return caseSensitive ? text : text.toLowerCase();
+}
+function searchClause(data, clause) {
+  const { value, caseSensitive: sensitivity, operator } = clause;
+  const caseSensitive = sensitivity === true || sensitivity === "true";
+  const and = operator == "and";
+  if (!Array.isArray(value) || value.length === 1 && Object.hasOwn(value, 0)) {
+    const term = searchTerm(Array.isArray(value) ? value[0] : value, caseSensitive);
+    for (const key in data) {
+      const text = searchableText(data[key], caseSensitive);
+      if (and) return term === "" && operator === "and" ? text === "" : text.includes(term);
+      if (text.includes(term)) return true;
+    }
+    return operator === "or" && term.length ? false : void 0;
+  }
+  const terms = value.map((term) => searchTerm(term, caseSensitive));
+  for (const key in data) {
+    const text = searchableText(data[key], caseSensitive);
+    for (const term of terms) {
+      if (and) return term === "" && operator === "and" ? text === "" : text.includes(term);
+      if (text.includes(term)) return true;
+    }
+  }
+  return operator === "or" && terms.some((term) => term.length > 0) ? false : void 0;
+}
+function searchData(data, search) {
+  if (!search) return true;
+  if (!Array.isArray(search)) return searchClause(data, search) ?? true;
+  for (const clause of search) {
+    const result = searchClause(data, clause);
+    if (result !== void 0) return result;
+  }
+  return true;
+}
+function getMongoTypeOrder(value) {
+  if (value?._bsontype === "MinKey") return 0;
+  if (value == null) return 1;
+  if (typeof value === "number" || typeof value === "bigint") return 2;
+  if (typeof value === "string" || typeof value === "symbol") return 3;
+  if (Array.isArray(value)) {
+    return value.length ? 5 : 0.5;
+  }
+  if (value instanceof Uint8Array || value instanceof ArrayBuffer) return 6;
+  if (value?._bsontype === "ObjectId" || value?.constructor?.name === "ObjectId") return 7;
+  if (typeof value === "boolean") return 8;
+  if (value instanceof Date) return 9;
+  if (value?._bsontype === "Timestamp") return 10;
+  if (value instanceof RegExp) return 11;
+  if (typeof value === "function") return 12;
+  if (value?._bsontype === "MaxKey") return 14;
+  if (typeof value === "object") return 4;
+  return 13;
+}
+function compareStrings(a, b) {
+  const aString = String(a);
+  const bString = String(b);
+  if (aString === bString) return 0;
+  return aString < bString ? -1 : 1;
+}
+function compareMongoObjects(a, b) {
+  const aEntries = Object.entries(a);
+  const bEntries = Object.entries(b);
+  const length = Math.min(
+    aEntries.length,
+    bEntries.length
+  );
+  for (let i = 0; i < length; i++) {
+    const [aKey, aValue] = aEntries[i];
+    const [bKey, bValue] = bEntries[i];
+    const typeComparison = getMongoTypeOrder(aValue) - getMongoTypeOrder(bValue);
+    if (typeComparison) {
+      return Math.sign(typeComparison);
+    }
+    const keyComparison = compareStrings(aKey, bKey);
+    if (keyComparison) return keyComparison;
+    const valueComparison = compareMongoValues(
+      aValue,
+      bValue
+    );
+    if (valueComparison) return valueComparison;
+  }
+  return Math.sign(aEntries.length - bEntries.length);
+}
+function getArraySortValue(value, direction, cache) {
+  if (!value.length) return value;
+  if (cache?.has(value)) return cache.get(value);
+  const sorted = [...value].sort(compareMongoValues);
+  const result = direction === "desc" ? sorted[sorted.length - 1] : sorted[0];
+  cache?.set(value, result);
+  return result;
+}
+function compareMongoValues(a, b, direction = "asc", arrayKeys) {
+  if (Array.isArray(a)) {
+    a = getArraySortValue(a, direction, arrayKeys);
+  }
+  if (Array.isArray(b)) {
+    b = getArraySortValue(b, direction, arrayKeys);
+  }
+  if (Object.is(a, b) || a == null && b == null) return 0;
+  const kind = typeof a;
+  if ((kind === "number" || kind === "string" || kind === "bigint") && kind === typeof b)
+    return a < b ? -1 : a > b ? 1 : 0;
+  const typeComparison = getMongoTypeOrder(a) - getMongoTypeOrder(b);
+  if (typeComparison) return Math.sign(typeComparison);
+  if (a == null || b == null) {
+    return a == null ? -1 : 1;
+  }
+  if (typeof a === "number" || typeof a === "bigint") return a < b ? -1 : a > b ? 1 : 0;
+  if (typeof a === "string" || typeof a === "symbol") return compareStrings(a, b);
+  if (typeof a === "boolean") {
+    return Number(a) - Number(b);
+  }
+  if (a instanceof Date) {
+    return Math.sign(a.getTime() - b.getTime());
+  }
+  if (a instanceof RegExp) {
+    return compareStrings(a.toString(), b.toString());
+  }
+  if (typeof a === "object") {
+    return compareMongoObjects(a, b);
+  }
+  return compareStrings(a, b);
+}
+function sortValueReader(key) {
+  if (typeof key !== "string" || !key) return () => void 0;
+  const path = key.replace(/\[(\d+)\]/g, ".$1").replace(/^\./, "").split(".");
+  if (path.length === 1) {
+    const field = path[0];
+    return (record) => record !== null && typeof record === "object" && Object.hasOwn(record, field) ? record[field] : void 0;
+  }
+  return (record) => {
+    if (record === null || typeof record !== "object") return void 0;
+    for (const field of path) {
+      if (record == null || typeof record !== "object" && typeof record !== "function" || !Object.hasOwn(record, field)) return void 0;
+      record = record[field];
+    }
+    return record;
+  };
+}
+function sortData(data, sort) {
+  if (data.length < 2) return data.sort();
+  const fields = Array.from(sort, ({ key, direction }) => ({
+    read: sortValueReader(key),
+    direction: direction === "desc" ? "desc" : "asc",
+    arrayKeys: /* @__PURE__ */ new WeakMap()
+  }));
+  return data.sort((a, b) => {
+    for (const { read, direction, arrayKeys } of fields) {
+      const comparison = compareMongoValues(read(a), read(b), direction, arrayKeys);
+      if (comparison) return direction === "desc" ? -comparison : comparison;
+    }
+    return 0;
+  });
+}
+
+
+/***/ },
+
 /***/ 1224
 (__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
-/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(5119);
+/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(6594);
 /* harmony import */ var _utilities_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(417);
 
 
@@ -641,7 +691,7 @@ function array(method, data) {
                 process.emit("usage", {
                   type: "ingress",
                   data: result,
-                  organization_id: data.organization_id
+                  organizationId: data.organizationId
                 });
                 for (let res of result) {
                   if (data.filter && data.filter.query) {
@@ -678,7 +728,7 @@ function array(method, data) {
                 process.emit("usage", {
                   type: "egress",
                   data: array2,
-                  organization_id: data.organization_id
+                  organizationId: data.organizationId
                 });
                 try {
                   const result = await db.createCollection(array2);
@@ -686,7 +736,7 @@ function array(method, data) {
                     process.emit("usage", {
                       type: "ingress",
                       data: { status: "created", name: array2 },
-                      organization_id: data.organization_id
+                      organizationId: data.organizationId
                     });
                     arrayArray.push({
                       name: array2,
@@ -706,7 +756,7 @@ function array(method, data) {
                   process.emit("usage", {
                     type: "egress",
                     data: { rename: value },
-                    organization_id: data.organization_id
+                    organizationId: data.organizationId
                   });
                   try {
                     const result = await arrayObj.rename(value);
@@ -714,7 +764,7 @@ function array(method, data) {
                       process.emit("usage", {
                         type: "ingress",
                         data: { status: "renamed", from: array2, to: value },
-                        organization_id: data.organization_id
+                        organizationId: data.organizationId
                       });
                       arrayArray.push({
                         name: value,
@@ -731,7 +781,7 @@ function array(method, data) {
                   process.emit("usage", {
                     type: "egress",
                     data: { drop: array2 },
-                    organization_id: data.organization_id
+                    organizationId: data.organizationId
                   });
                   try {
                     const result = await arrayObj.drop();
@@ -739,7 +789,7 @@ function array(method, data) {
                       process.emit("usage", {
                         type: "ingress",
                         data: { status: "dropped", name: array2 },
-                        organization_id: data.organization_id
+                        organizationId: data.organizationId
                       });
                       arrayArray.push({
                         name: array2,
@@ -772,7 +822,7 @@ function array(method, data) {
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (array);
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, [
-/* harmony export */   "A", 0, __WEBPACK_DEFAULT_EXPORT__
+/* harmony export */   "A", 0, /* export default binding */ __WEBPACK_DEFAULT_EXPORT__
 /* harmony export */ ]);
 
 
@@ -781,7 +831,7 @@ function array(method, data) {
 /***/ 9564
 (__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
-/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(5119);
+/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(6594);
 /* harmony import */ var _utilities_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(417);
 
 
@@ -801,7 +851,7 @@ function database(method, data) {
             process.emit("usage", {
               type: "ingress",
               data: dbs,
-              organization_id: data.organization_id
+              organizationId: data.organizationId
             });
             for (let database2 of dbs.databases) {
               if (data.filter && data.filter.query) {
@@ -833,7 +883,7 @@ function database(method, data) {
             process.emit("usage", {
               type: "ingress",
               data: result,
-              organization_id: data.organization_id
+              organizationId: data.organizationId
             });
             resolve(result);
           } catch (error) {
@@ -855,7 +905,7 @@ function database(method, data) {
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (database);
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, [
-/* harmony export */   "A", 0, __WEBPACK_DEFAULT_EXPORT__
+/* harmony export */   "A", 0, /* export default binding */ __WEBPACK_DEFAULT_EXPORT__
 /* harmony export */ ]);
 
 
@@ -865,9 +915,9 @@ function database(method, data) {
 (__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 /* harmony import */ var mongodb__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(5009);
-/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(3317);
-/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(5604);
-/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(5119);
+/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6623);
+/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(8121);
+/* harmony import */ var _cocreate_utils__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(6594);
 /* harmony import */ var _utilities_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(417);
 
 
@@ -988,10 +1038,10 @@ function object(method, data) {
                   data[type][i]
                 );
                 delete data[type][i].modified;
-                if (!Object.hasOwn(data[type][i], "organization_id"))
-                  data[type][i].organization_id = data.organization_id;
+                if (!Object.hasOwn(data[type][i], "organizationId"))
+                  data[type][i].organizationId = data.organizationId;
                 const auditOn = new Date(data.timeStamp);
-                const auditBy = data.user_id || data.clientId;
+                const auditBy = data.userId || data.clientId;
                 data[type][i]["created"] = {
                   on: auditOn,
                   by: auditBy
@@ -1003,11 +1053,11 @@ function object(method, data) {
               } else if (method === "update") {
                 data[type][i].updated = {
                   on: new Date(data.timeStamp),
-                  by: data.user_id || data.clientId
+                  by: data.userId || data.clientId
                 };
                 delete data[type][i].modified;
-                if (!Object.hasOwn(data[type][i], "organization_id"))
-                  data[type][i].organization_id = data.organization_id;
+                if (!Object.hasOwn(data[type][i], "organizationId"))
+                  data[type][i].organizationId = data.organizationId;
                 createUpdate(update, options, data[type][i]);
                 update.$unset = {
                   ...update.$unset || {},
@@ -1039,7 +1089,7 @@ function object(method, data) {
                   process.emit("usage", {
                     type: "egress",
                     data: { query, update, projection, options },
-                    organization_id: data.organization_id
+                    organizationId: data.organizationId
                   });
                   let result;
                   if (method === "create") {
@@ -1082,7 +1132,7 @@ function object(method, data) {
                       process.emit("usage", {
                         type: "ingress",
                         data: document,
-                        organization_id: data.organization_id
+                        organizationId: data.organizationId
                       });
                       if (hasSearch) {
                         const isMatch = (0,_cocreate_utils__WEBPACK_IMPORTED_MODULE_3__/* .searchData */ .Nw)(
@@ -1133,7 +1183,7 @@ function object(method, data) {
                             process.emit("usage", {
                               type: "ingress",
                               data: updateResult,
-                              organization_id: data.organization_id
+                              organizationId: data.organizationId
                             });
                           }
                         }
@@ -1151,7 +1201,7 @@ function object(method, data) {
                         process.emit("usage", {
                           type: "egress",
                           data: { _id: document._id, update, options },
-                          organization_id: data.organization_id
+                          organizationId: data.organizationId
                         });
                         if (method === "update") {
                           if (update["$pull"] && update["$unset"]) {
@@ -1197,7 +1247,7 @@ function object(method, data) {
                         process.emit("usage", {
                           type: "ingress",
                           data: result,
-                          organization_id: data.organization_id
+                          organizationId: data.organizationId
                         });
                         let docToPush = {
                           ...document,
@@ -1227,7 +1277,7 @@ function object(method, data) {
                       process.emit("usage", {
                         type: "ingress",
                         data: result2,
-                        organization_id: data.organization_id
+                        organizationId: data.organizationId
                       });
                       let upsertDoc = {
                         ...data[type][i],
@@ -1379,7 +1429,7 @@ function createUpdate(update, options, data, isGlobal) {
 }
 function createProjection(projection, data) {
   Object.keys(data).forEach((key) => {
-    if (!["_id", "organization_id", "isFIlter"].includes(key) && !key.startsWith("$"))
+    if (!["_id", "organizationId", "isFIlter"].includes(key) && !key.startsWith("$"))
       projection[key.replace(/\[(\d+)\]/g, ".$1")] = 1;
   });
   return projection;
@@ -1394,7 +1444,7 @@ function replaceArray(data = {}) {
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (object);
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, [
-/* harmony export */   "A", 0, __WEBPACK_DEFAULT_EXPORT__
+/* harmony export */   "A", 0, /* export default binding */ __WEBPACK_DEFAULT_EXPORT__
 /* harmony export */ ]);
 
 
@@ -1418,11 +1468,11 @@ async function dbClient(data) {
   const persistenceConfig = data.persistenceConfig || {};
   const storageUrl = persistenceConfig.connectionString || persistenceConfig.url;
   if (storageUrl) {
-    if (!organizations[data.organization_id]) {
-      organizations[data.organization_id] = {};
+    if (!organizations[data.organizationId]) {
+      organizations[data.organizationId] = {};
     }
     try {
-      if (!organizations[data.organization_id][storageUrl]) {
+      if (!organizations[data.organizationId][storageUrl]) {
         const client = new mongodb__WEBPACK_IMPORTED_MODULE_0__/* .MongoClient */ .sb(storageUrl, {
           maxPoolSize: 100,
           minPoolSize: 0,
@@ -1432,13 +1482,13 @@ async function dbClient(data) {
           connectTimeoutMS: 5e3,
           socketTimeoutMS: 3e4
         });
-        organizations[data.organization_id][storageUrl] = client.connect();
+        organizations[data.organizationId][storageUrl] = client.connect();
       }
-      organizations[data.organization_id][storageUrl] = await organizations[data.organization_id][storageUrl];
-      return organizations[data.organization_id][storageUrl];
+      organizations[data.organizationId][storageUrl] = await organizations[data.organizationId][storageUrl];
+      return organizations[data.organizationId][storageUrl];
     } catch (error) {
       console.error(
-        `${data.organization_id}: storageUrl ${storageUrl} failed to connect to mongodb`
+        `${data.organizationId}: storageUrl ${storageUrl} failed to connect to mongodb`
       );
       errorHandler(data, error);
       return { status: false };
@@ -1447,14 +1497,14 @@ async function dbClient(data) {
   errorHandler(data, "missing StorageUrl");
   return;
 }
-process.on("orgDeleted", (organization_id) => {
-  const orgPools = organizations[organization_id];
+process.on("orgDeleted", (organizationId) => {
+  const orgPools = organizations[organizationId];
   if (orgPools) {
-    console.log(`[DB Utilities] Cleanup Scheduled: Initiating 5-second grace period for Org: ${organization_id}`);
+    console.log(`[DB Utilities] Cleanup Scheduled: Initiating 5-second grace period for Org: ${organizationId}`);
     setTimeout(async () => {
-      const currentPools = organizations[organization_id];
+      const currentPools = organizations[organizationId];
       if (!currentPools) return;
-      console.log(`[DB Utilities] Cleanup Executing: Closing connection pools for inactive Org: ${organization_id}`);
+      console.log(`[DB Utilities] Cleanup Executing: Closing connection pools for inactive Org: ${organizationId}`);
       const clientsList = Object.values(currentPools);
       for (const client of clientsList) {
         try {
@@ -1462,11 +1512,11 @@ process.on("orgDeleted", (organization_id) => {
             await client.close();
           }
         } catch (err) {
-          console.error(`[DB Utilities] Error closing connection for Org ${organization_id}:`, err);
+          console.error(`[DB Utilities] Error closing connection for Org ${organizationId}:`, err);
         }
       }
-      delete organizations[organization_id];
-      console.log(`[DB Utilities] Memory Cleared: Reference for Org ${organization_id} removed from runtime registry.`);
+      delete organizations[organizationId];
+      console.log(`[DB Utilities] Memory Cleared: Reference for Org ${organizationId} removed from runtime registry.`);
     }, 5e3);
   }
 });
@@ -1551,8 +1601,8 @@ async function createFilter(data, arrayObj, filterStorage) {
     else if (data.filter.index) index = data.filter.index;
     if (data.filter.limit) limit = data.filter.limit;
   }
-  if (data["organization_id"])
-    query["organization_id"] = data["organization_id"];
+  if (data["organizationId"])
+    query["organizationId"] = data["organizationId"];
   if (data.filter && arrayObj) {
     count = await arrayObj.countDocuments(query);
     if (filterStorage) filterStorage.count = count;
@@ -39477,7 +39527,7 @@ async function send(data) {
 /* harmony default export */ const src = ({ send });
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, [
-/* harmony export */   "A", 0, src
+/* harmony export */   "A", 0, /* export default binding */ src
 /* harmony export */ ]);
 
 const __webpack_exports__default = __webpack_exports__.A;

@@ -78,7 +78,7 @@ if (!isMainThread && parentPort) {
         // 2. Handle Organization Teardown
         else if (action === "TEARDOWN_ORG") {
             try {
-                const orgId = data?.organization_id;
+                const orgId = data?.organizationId;
 
                 if (orgId) {
                     // Re-emit process event inside the worker thread isolate.
@@ -95,7 +95,7 @@ if (!isMainThread && parentPort) {
                     id,
                     status: true,
                     action: "TEARDOWN_ORG_COMPLETE",
-                    organization_id: orgId
+                    organizationId: orgId
                 });
             } catch (err) {
                 console.error("Error tearing down org in worker isolate:", err);

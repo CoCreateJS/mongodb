@@ -9,19 +9,19 @@ const block = source.slice(start, source.indexOf('                            if
 const replaceStart = source.indexOf('function replaceArray(');
 const replace = source.slice(replaceStart, source.indexOf('export default object;', replaceStart));
 function create(object) {
-    const data = { object: [object], organization_id: 'platform', timeStamp: new Date().toISOString() };
+    const data = { object: [object], organizationId: 'platform', timeStamp: new Date().toISOString() };
     vm.runInNewContext(replace + '\n' + block, {data, type:'object', i:0, method:'create', dotNotationToObject});
     return data.object[0];
 }
 test('create preserves bracket-indexed arrays and sibling fields', () => {
-    const result = create({'host[0].name':'test7.cocreatejs.com', 'host[0].database':'tenant', 'host[1].name':'other.example.com', organization_id:'tenant'});
+    const result = create({'host[0].name':'test7.cocreatejs.com', 'host[0].database':'tenant', 'host[1].name':'other.example.com', organizationId:'tenant'});
     assert.ok(Array.isArray(result.host));
     assert.deepEqual(result.host, [{name:'test7.cocreatejs.com', database:'tenant'}, {name:'other.example.com'}]);
-    assert.equal(result.organization_id, 'tenant');
+    assert.equal(result.organizationId, 'tenant');
 });
 test('create preserves an already nested host array', () => {
     const result = create({host:[{name:'test7.cocreatejs.com'}]});
     assert.ok(Array.isArray(result.host));
     assert.equal(result.host[0].name, 'test7.cocreatejs.com');
-    assert.equal(result.organization_id, 'platform');
+    assert.equal(result.organizationId, 'platform');
 });

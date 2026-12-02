@@ -52,7 +52,7 @@ function database(method, data) {
                         process.emit("usage", {
                             type: "ingress",
                             data: dbs,
-                            organization_id: data.organization_id
+                            organizationId: data.organizationId
                         });
 
                         for (let database of dbs.databases) {
@@ -89,7 +89,7 @@ function database(method, data) {
                         process.emit("usage", {
                             type: "ingress",
                             data: result,
-                            organization_id: data.organization_id
+                            organizationId: data.organizationId
                         });
 
                         resolve(result);

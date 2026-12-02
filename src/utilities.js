@@ -30,13 +30,13 @@ async function dbClient(data) {
     const persistenceConfig = data.persistenceConfig || {};
     const storageUrl = persistenceConfig.connectionString || persistenceConfig.url;
     if (storageUrl) {
-        if (!organizations[data.organization_id]) {
-            organizations[data.organization_id] = {};
+        if (!organizations[data.organizationId]) {
+            organizations[data.organizationId] = {};
         }
         
         try {
             // If connection doesn't exist, create it and store the promise to prevent concurrent duplicate connections
-            if (!organizations[data.organization_id][storageUrl]) {
+            if (!organizations[data.organizationId][storageUrl]) {
                 // Native MongoDB Node.js Driver v6+ recommended constructor instantiation
                 const client = new MongoClient(storageUrl, {
                     maxPoolSize: 100,
@@ -47,15 +47,15 @@ async function dbClient(data) {
                 });
 
                 // Cache the connection promise so simultaneous requests share the same initialization lifecycle
-                organizations[data.organization_id][storageUrl] = client.connect();
+                organizations[data.organizationId][storageUrl] = client.connect();
             }
 
             // Await connection resolution safely
-            organizations[data.organization_id][storageUrl] = await organizations[data.organization_id][storageUrl];
-            return organizations[data.organization_id][storageUrl];
+            organizations[data.organizationId][storageUrl] = await organizations[data.organizationId][storageUrl];
+            return organizations[data.organizationId][storageUrl];
         } catch (error) {
             console.error(
-                `${data.organization_id}: storageUrl ${storageUrl} failed to connect to mongodb`
+                `${data.organizationId}: storageUrl ${storageUrl} failed to connect to mongodb`
             );
             errorHandler(data, error);
             return { status: false };
@@ -76,18 +76,18 @@ async function dbClient(data) {
  * and system caches) to execute final asynchronous transactions and flush outstanding logs
  * safely before the underlying sockets are severed.
  */
-process.on('orgDeleted', (organization_id) => {
-    const orgPools = organizations[organization_id];
+process.on('orgDeleted', (organizationId) => {
+    const orgPools = organizations[organizationId];
     
     if (orgPools) {
-        console.log(`[DB Utilities] Cleanup Scheduled: Initiating 5-second grace period for Org: ${organization_id}`);
+        console.log(`[DB Utilities] Cleanup Scheduled: Initiating 5-second grace period for Org: ${organizationId}`);
         
         setTimeout(async () => {
             // Re-verify that the connection pool reference wasn't already deleted or modified
-            const currentPools = organizations[organization_id];
+            const currentPools = organizations[organizationId];
             if (!currentPools) return;
 
-            console.log(`[DB Utilities] Cleanup Executing: Closing connection pools for inactive Org: ${organization_id}`);
+            console.log(`[DB Utilities] Cleanup Executing: Closing connection pools for inactive Org: ${organizationId}`);
             
             // Extract connection clients directly using Object.values
             const clientsList = Object.values(currentPools);
@@ -99,13 +99,13 @@ process.on('orgDeleted', (organization_id) => {
                         await client.close();
                     }
                 } catch (err) {
-                    console.error(`[DB Utilities] Error closing connection for Org ${organization_id}:`, err);
+                    console.error(`[DB Utilities] Error closing connection for Org ${organizationId}:`, err);
                 }
             }
             
             // Remove reference to enable complete garbage collection (V8 memory release)
-            delete organizations[organization_id];
-            console.log(`[DB Utilities] Memory Cleared: Reference for Org ${organization_id} removed from runtime registry.`);
+            delete organizations[organizationId];
+            console.log(`[DB Utilities] Memory Cleared: Reference for Org ${organizationId} removed from runtime registry.`);
         }, 5000); // 5-second grace interval
     }
 });
@@ -241,8 +241,8 @@ async function createFilter(data, arrayObj, filterStorage) {
         if (data.filter.limit) limit = data.filter.limit;
     }
 
-    if (data["organization_id"])
-        query["organization_id"] = data["organization_id"];
+    if (data["organizationId"])
+        query["organizationId"] = data["organizationId"];
 
     if (data.filter && arrayObj) {
         count = await arrayObj.countDocuments(query);
