@@ -1,3 +1,19 @@
+# [3.0.0](https://github.com/CoCreateJS/mongodb/compare/v2.0.2...v3.0.0) (2026-12-04)
+
+
+* feat!: use camelCase identity fields ([cc1caa0](https://github.com/CoCreateJS/mongodb/commit/cc1caa06ecd32d42b6adad2182a0dcb0069f062d))
+
+
+### Bug Fixes
+
+* standardize execute database payloads ([e2d95f9](https://github.com/CoCreateJS/mongodb/commit/e2d95f98c6ffd55f097a88c396fb316697e63df4))
+* update server dependencies and database behavior ([244d513](https://github.com/CoCreateJS/mongodb/commit/244d51352880ec8ad08a19608ba438ca07f087cc))
+
+
+### BREAKING CHANGES
+
+* Replace organization_id and user_id contracts with organizationId and userId.
+
 ## [2.0.2](https://github.com/CoCreateJS/mongodb/compare/v2.0.1...v2.0.2) (2026-11-07)
 
 
