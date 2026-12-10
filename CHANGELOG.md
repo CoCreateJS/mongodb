@@ -1,3 +1,10 @@
+## [3.0.1](https://github.com/CoCreateJS/mongodb/compare/v3.0.0...v3.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* update dependencies and release automation ([d54b962](https://github.com/CoCreateJS/mongodb/commit/d54b9625e38e1ca42b09c1a24e4c218e2df4720e))
+
 # [3.0.0](https://github.com/CoCreateJS/mongodb/compare/v2.0.2...v3.0.0) (2026-12-04)
 
 
